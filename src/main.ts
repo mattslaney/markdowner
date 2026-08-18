@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import mermaid from 'mermaid';
-import { markdownFilename, nextDocumentName } from './files.ts';
+import { markdownFilename, moveItem, nextDocumentName } from './files.ts';
 import { clampRatio, layouts, resolveLayout, type Layout, type Pane } from './layout.ts';
 import './style.css';
 
@@ -117,6 +117,7 @@ document.querySelector<HTMLElement>('#app')!.innerHTML = `
         <button id="collapse-source" type="button">Hide source</button>
         <button id="collapse-preview" type="button">Hide preview</button>
         <button id="theme" type="button"></button>
+        <button id="open-print" class="primary-button" type="button">Print</button>
       </div>
     </header>
 
@@ -163,6 +164,30 @@ document.querySelector<HTMLElement>('#app')!.innerHTML = `
       </div>
     </main>
   </div>
+
+  <dialog id="print-dialog" class="print-dialog" aria-labelledby="print-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="print-title">Compose print</h2>
+        <p>Choose documents and arrange their print order.</p>
+      </div>
+      <form method="dialog"><button type="submit">Close</button></form>
+    </div>
+    <div class="print-actions">
+      <button id="select-current" type="button">Current only</button>
+      <button id="select-all" type="button">Select all</button>
+    </div>
+    <ol id="print-list" class="print-list"></ol>
+    <div class="dialog-footer">
+      <span id="print-status" role="status" aria-live="polite"></span>
+      <div>
+        <form method="dialog"><button type="submit">Cancel</button></form>
+        <button id="print-selected" class="primary-button" type="button">Print selected</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="print-stage"></div>
 `;
 
 const workbench = document.querySelector<HTMLElement>('.workbench')!;
@@ -182,6 +207,11 @@ const sourceButton = document.querySelector<HTMLButtonElement>('#collapse-source
 const previewButton = document.querySelector<HTMLButtonElement>('#collapse-preview')!;
 const explorerButton = document.querySelector<HTMLButtonElement>('#toggle-explorer')!;
 const themeButton = document.querySelector<HTMLButtonElement>('#theme')!;
+const printDialog = document.querySelector<HTMLDialogElement>('#print-dialog')!;
+const printList = document.querySelector<HTMLOListElement>('#print-list')!;
+const printStatus = document.querySelector<HTMLElement>('#print-status')!;
+const printSelectedButton = document.querySelector<HTMLButtonElement>('#print-selected')!;
+const printStage = document.querySelector<HTMLElement>('#print-stage')!;
 
 layoutSelect.value = state.layout;
 
@@ -370,6 +400,102 @@ function downloadDocument() {
   showSaveStatus('Downloaded Markdown', true);
 }
 
+let printOrder: string[] = [];
+let printSelected = new Set<string>();
+
+function renderPrintList() {
+  printList.replaceChildren(...printOrder.map((id, index) => {
+    const file = state.documents.find((document) => document.id === id)!;
+    const item = document.createElement('li');
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    const name = document.createElement('span');
+    const actions = document.createElement('div');
+    const upButton = document.createElement('button');
+    const downButton = document.createElement('button');
+    const displayName = file.name.trim() || 'Untitled.md';
+
+    checkbox.type = 'checkbox';
+    checkbox.checked = printSelected.has(id);
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) printSelected.add(id);
+      else printSelected.delete(id);
+      updatePrintStatus();
+    });
+    name.textContent = displayName;
+    label.append(checkbox, name);
+
+    upButton.type = 'button';
+    upButton.textContent = 'Up';
+    upButton.disabled = index === 0;
+    upButton.setAttribute('aria-label', `Move ${displayName} up`);
+    upButton.addEventListener('click', () => {
+      printOrder = moveItem(printOrder, index, index - 1);
+      renderPrintList();
+    });
+
+    downButton.type = 'button';
+    downButton.textContent = 'Down';
+    downButton.disabled = index === printOrder.length - 1;
+    downButton.setAttribute('aria-label', `Move ${displayName} down`);
+    downButton.addEventListener('click', () => {
+      printOrder = moveItem(printOrder, index, index + 1);
+      renderPrintList();
+    });
+
+    actions.append(upButton, downButton);
+    item.append(label, actions);
+    return item;
+  }));
+  updatePrintStatus();
+}
+
+function updatePrintStatus() {
+  const count = printSelected.size;
+  printStatus.textContent = `${count} document${count === 1 ? '' : 's'} selected`;
+  printSelectedButton.disabled = count === 0;
+}
+
+function openPrintDialog() {
+  printOrder = state.documents.map(({ id }) => id);
+  printSelected = new Set([state.activeId]);
+  renderPrintList();
+  printDialog.showModal();
+}
+
+async function printDocuments() {
+  const files = printOrder
+    .filter((id) => printSelected.has(id))
+    .map((id) => state.documents.find((document) => document.id === id)!);
+  if (!files.length) return;
+
+  printSelectedButton.disabled = true;
+  printStatus.textContent = 'Preparing documents...';
+  printStage.replaceChildren();
+  let errors = 0;
+
+  for (const file of files) {
+    const section = document.createElement('section');
+    const title = document.createElement('h1');
+    const rendered = await renderMarkdown(file.source, 'light');
+    errors += rendered.errors;
+    section.className = 'print-document';
+    title.className = 'print-document-title';
+    title.textContent = file.name.trim() || 'Untitled.md';
+    section.append(title, rendered.content);
+    printStage.append(section);
+  }
+
+  if (errors) {
+    printStatus.textContent = `Fix ${errors} Mermaid error${errors === 1 ? '' : 's'} before printing`;
+    printSelectedButton.disabled = false;
+    return;
+  }
+
+  printDialog.close();
+  requestAnimationFrame(() => window.print());
+}
+
 function updateCollapseControls() {
   sourceButton.textContent = state.collapsed === 'source' ? 'Show source' : 'Hide source';
   previewButton.textContent = state.collapsed === 'preview' ? 'Show preview' : 'Hide preview';
@@ -391,7 +517,7 @@ function applyLayout() {
   sourcePane.hidden = state.collapsed === 'source';
   previewPane.hidden = state.collapsed === 'preview';
   separator.hidden = state.collapsed !== null;
-  separator.setAttribute('aria-orientation', axis);
+  separator.setAttribute('aria-orientation', axis === 'horizontal' ? 'vertical' : 'horizontal');
   separator.setAttribute('aria-valuenow', String(Math.round(state.ratio * 100)));
   updateCollapseControls();
 }
@@ -422,6 +548,16 @@ nameInput.addEventListener('input', () => {
 document.querySelector('#new-document')!.addEventListener('click', createDocument);
 document.querySelector('#import-documents')!.addEventListener('click', () => fileInput.click());
 document.querySelector('#download-document')!.addEventListener('click', downloadDocument);
+document.querySelector('#open-print')!.addEventListener('click', openPrintDialog);
+document.querySelector('#select-current')!.addEventListener('click', () => {
+  printSelected = new Set([state.activeId]);
+  renderPrintList();
+});
+document.querySelector('#select-all')!.addEventListener('click', () => {
+  printSelected = new Set(printOrder);
+  renderPrintList();
+});
+printSelectedButton.addEventListener('click', () => { void printDocuments(); });
 fileInput.addEventListener('change', () => {
   if (fileInput.files) void importDocuments(fileInput.files);
   fileInput.value = '';
@@ -497,6 +633,8 @@ separator.addEventListener('keydown', (event) => {
 window.addEventListener('resize', () => {
   if (state.layout === 'auto') applyLayout();
 });
+
+window.addEventListener('afterprint', () => printStage.replaceChildren());
 
 applyTheme();
 applyExplorer();

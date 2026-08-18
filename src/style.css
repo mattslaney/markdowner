@@ -6,7 +6,7 @@
   --surface: #f8fafb;
   --panel: #fff;
   --border: #cbd3da;
-  --muted: #63717d;
+  --muted: #586873;
   --accent: #007f73;
   --code: #15202a;
   --soft-accent: #e1f2ef;
@@ -143,6 +143,23 @@ h1 {
 .controls label,
 .document-name {
   gap: 0.4rem;
+}
+
+.primary-button {
+  border-color: var(--accent);
+  color: var(--panel);
+  background: var(--accent);
+  font-weight: 700;
+}
+
+.primary-button:hover {
+  color: var(--panel);
+  filter: brightness(1.08);
+}
+
+.primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .controls select {
@@ -495,6 +512,128 @@ textarea {
   user-select: none;
 }
 
+.print-dialog {
+  width: min(42rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(44rem, calc(100vh - 2rem));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  color: inherit;
+  background: var(--panel);
+  box-shadow: 0 1.5rem 5rem rgb(0 0 0 / 35%);
+}
+
+.print-dialog[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.print-dialog::backdrop {
+  background: rgb(8 15 20 / 72%);
+  backdrop-filter: blur(3px);
+}
+
+.dialog-header,
+.dialog-footer,
+.dialog-footer > div,
+.print-actions,
+.print-list li,
+.print-list label,
+.print-list li > div {
+  display: flex;
+  align-items: center;
+}
+
+.dialog-header,
+.dialog-footer {
+  justify-content: space-between;
+  padding: 1rem 1.1rem;
+  gap: 1rem;
+  background: var(--surface);
+}
+
+.dialog-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.dialog-footer {
+  border-top: 1px solid var(--border);
+}
+
+.dialog-header h2 {
+  font-size: 1rem;
+}
+
+.dialog-header p,
+.dialog-footer span {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.dialog-header form,
+.dialog-footer form {
+  margin: 0;
+}
+
+.dialog-footer > div,
+.print-actions,
+.print-list li > div {
+  gap: 0.4rem;
+}
+
+.print-actions {
+  padding: 0.7rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.print-list {
+  margin: 0;
+  padding: 0.65rem;
+  overflow: auto;
+  list-style: none;
+}
+
+.print-list li {
+  justify-content: space-between;
+  min-height: 3rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.75rem;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.print-list label {
+  min-width: 0;
+  gap: 0.65rem;
+}
+
+.print-list label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-list input {
+  accent-color: var(--accent);
+}
+
+.print-list button {
+  min-height: 1.9rem;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.print-list button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+#print-stage {
+  display: none;
+}
+
 @media (max-width: 64rem) {
   .save-status,
   .controls label > span,
@@ -551,5 +690,102 @@ textarea {
 
   .preview {
     padding: 1.25rem;
+  }
+
+  .print-dialog {
+    width: calc(100vw - 1rem);
+    max-height: calc(100vh - 1rem);
+  }
+
+  .dialog-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dialog-footer > div {
+    justify-content: flex-end;
+  }
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  :root,
+  :root[data-theme='dark'] {
+    color: #17212b;
+    background: #fff;
+    color-scheme: light;
+    --surface: #f4f6f7;
+    --panel: #fff;
+    --border: #cbd3da;
+    --muted: #52616d;
+    --accent: #007f73;
+    --code: #17212b;
+  }
+
+  body {
+    overflow: visible;
+    background: #fff;
+  }
+
+  .app-shell,
+  .print-dialog {
+    display: none !important;
+  }
+
+  #print-stage {
+    display: block;
+  }
+
+  .print-document {
+    break-before: page;
+  }
+
+  .print-document:first-child {
+    break-before: auto;
+  }
+
+  .print-document-title {
+    margin: 0 0 1.5rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 2px solid var(--accent);
+    color: var(--muted);
+    font: 700 0.8rem/1.3 ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .markdown-body {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    color: #17212b;
+    font-size: 10.5pt;
+  }
+
+  .markdown-body pre,
+  .markdown-body blockquote,
+  .markdown-body table,
+  .markdown-body img,
+  .markdown-body .mermaid-block {
+    break-inside: avoid;
+  }
+
+  .markdown-body pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .markdown-body table {
+    display: table;
+    overflow: visible;
+  }
+
+  .markdown-body a {
+    color: inherit;
+    text-decoration: underline;
   }
 }

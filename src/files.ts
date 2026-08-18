@@ -14,3 +14,11 @@ export function nextDocumentName(names: string[]): string {
   while (existing.has(candidate.toLowerCase())) candidate = `Untitled ${++number}.md`;
   return candidate;
 }
+
+export function moveItem<T>(items: T[], from: number, to: number): T[] {
+  if (from < 0 || from >= items.length || to < 0 || to >= items.length || from === to) return items;
+  const reordered = items.slice();
+  const [item] = reordered.splice(from, 1);
+  reordered.splice(to, 0, item);
+  return reordered;
+}
