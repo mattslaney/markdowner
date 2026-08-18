@@ -236,12 +236,13 @@ h1 {
 
 .file-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) repeat(3, auto);
   align-items: center;
   gap: 0.2rem;
 }
 
 .file-entry,
+.reorder-document,
 .delete-document {
   min-height: 2rem;
   border-color: transparent;
@@ -262,10 +263,19 @@ h1 {
   font-weight: 700;
 }
 
+.reorder-document,
 .delete-document {
-  width: 2rem;
+  width: 1.65rem;
   padding: 0;
   color: var(--muted);
+}
+
+.reorder-document:disabled {
+  cursor: default;
+  opacity: 0.2;
+}
+
+.delete-document {
   opacity: 0;
 }
 

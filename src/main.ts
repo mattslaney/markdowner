@@ -300,27 +300,50 @@ function requestRender(delay = 0) {
 }
 
 function renderFileList() {
-  fileList.replaceChildren(...state.documents.map((file) => {
+  fileList.replaceChildren(...state.documents.map((file, index) => {
     const item = document.createElement('li');
     const selectButton = document.createElement('button');
+    const upButton = document.createElement('button');
+    const downButton = document.createElement('button');
     const deleteButton = document.createElement('button');
+    const displayName = file.name.trim() || 'Untitled.md';
 
     selectButton.type = 'button';
     selectButton.className = 'file-entry';
-    selectButton.textContent = file.name.trim() || 'Untitled.md';
+    selectButton.textContent = displayName;
     selectButton.title = selectButton.textContent;
     selectButton.setAttribute('aria-current', String(file.id === state.activeId));
     selectButton.addEventListener('click', () => selectDocument(file.id));
 
+    upButton.type = 'button';
+    upButton.className = 'reorder-document';
+    upButton.textContent = '^';
+    upButton.disabled = index === 0;
+    upButton.setAttribute('aria-label', `Move ${displayName} up`);
+    upButton.addEventListener('click', () => moveDocument(index, index - 1));
+
+    downButton.type = 'button';
+    downButton.className = 'reorder-document';
+    downButton.textContent = 'v';
+    downButton.disabled = index === state.documents.length - 1;
+    downButton.setAttribute('aria-label', `Move ${displayName} down`);
+    downButton.addEventListener('click', () => moveDocument(index, index + 1));
+
     deleteButton.type = 'button';
     deleteButton.className = 'delete-document';
     deleteButton.textContent = 'x';
-    deleteButton.setAttribute('aria-label', `Delete ${selectButton.textContent}`);
+    deleteButton.setAttribute('aria-label', `Delete ${displayName}`);
     deleteButton.addEventListener('click', () => deleteDocument(file.id));
 
-    item.append(selectButton, deleteButton);
+    item.append(selectButton, upButton, downButton, deleteButton);
     return item;
   }));
+}
+
+function moveDocument(from: number, to: number) {
+  state.documents = moveItem(state.documents, from, to);
+  persist();
+  renderFileList();
 }
 
 function selectDocument(id: string) {
